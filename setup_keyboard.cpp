@@ -54,6 +54,7 @@ extern bool SYSTEM_POWERED;
 extern PS2KeyboardPort<PS2_KBD_CLK, PS2_KBD_DAT, 16> Keyboard;
 static volatile uint8_t watchdogExpiryState = KBD_STATE_RESET;
 static volatile uint8_t kbd_init_state = 0;
+static volatile uint8_t post_bat_timer = 0;
 
 
 void keyboardTick() {
@@ -79,11 +80,31 @@ void keyboardTick() {
 
         case KBD_STATE_BAT:
             if (Keyboard.BAT() == PS2_BAT_OK) {
-                kbd_init_state = KBD_STATE_SET_LEDS;
-                watchdog = WATCHDOG_ARM;
+                Keyboard.clearBAT();
+                kbd_init_state = KBD_STATE_POST_BAT_DELAY;
+                post_bat_timer = 10;
             } 
             else if (Keyboard.BAT() == PS2_BAT_FAIL) {
                 kbd_init_state = KBD_STATE_RESET;
+            }
+            watchdog = WATCHDOG_ARM;
+            break;
+
+        case KBD_STATE_POST_BAT_DELAY:
+            if (post_bat_timer > 0) {
+                post_bat_timer--;
+            }
+            else {
+                if (Keyboard.BAT() == PS2_BAT_OK) {
+                    Keyboard.clearBAT();
+                    post_bat_timer = 10;
+                }
+                else if (Keyboard.BAT() == PS2_BAT_FAIL) {
+                    kbd_init_state = KBD_STATE_RESET;
+                }
+                else {
+                    kbd_init_state = KBD_STATE_SET_LEDS;
+                }
                 watchdog = WATCHDOG_ARM;
             }
             break;
